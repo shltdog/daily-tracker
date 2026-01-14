@@ -1,0 +1,944 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="Daily Tracker"/>
+  <title>Daily Tracker</title>
+  <style>
+    :root {
+      --bg: #0b0b0d;
+      --card: rgba(255,255,255,.06);
+      --card2: rgba(255,255,255,.04);
+      --border: rgba(255,255,255,.10);
+      --text: #fff;
+      --muted: rgba(255,255,255,.65);
+      --accent: #3b82f6; /* default blue */
+      --good: #22c55e;
+      --radius: 16px;
+      --pad: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial;
+      background: var(--bg);
+      color: var(--text);
+      padding: calc(env(safe-area-inset-top) + 10px) var(--pad) calc(env(safe-area-inset-bottom) + 16px);
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 20px; margin: 0; letter-spacing: .2px; }
+    .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    .row { display:flex; gap:10px; align-items:center; }
+    button {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+    }
+    button:active { transform: scale(.98); }
+    button.primary { background: rgba(59,130,246,.25); border-color: rgba(59,130,246,.55); }
+    button.danger { background: rgba(239,68,68,.18); border-color: rgba(239,68,68,.45); }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 10px 0;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--card2);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .tab.active {
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      border-color: rgba(255,255,255,.18);
+      box-shadow: 0 0 0 1px rgba(0,0,0,.35) inset;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      background: var(--card2);
+      border-radius: var(--radius);
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .addbar { display:flex; gap:10px; }
+    input, textarea, select {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 16px;
+      width: 100%;
+    }
+    textarea { min-height: 120px; resize: vertical; }
+
+    .meta { display:flex; gap:10px; margin-top: 10px; align-items:center; flex-wrap: wrap; }
+
+    .pill {
+      font-size: 12px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    ul { list-style: none; padding: 0; margin: 0; }
+    li.task {
+      display:flex;
+      gap: 10px;
+      align-items:center;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.03);
+      padding: 12px;
+      border-radius: 14px;
+      margin-bottom: 8px;
+    }
+    .drag { opacity:.7; cursor: grab; user-select:none; padding: 4px 6px; }
+    .chk { width: 22px; height: 22px; }
+    .title { flex: 1; font-size: 16px; }
+    .done .title { text-decoration: line-through; opacity: .5; }
+    .xbtn { padding: 8px 10px; border-radius: 12px; }
+
+    .muted { color: var(--muted); }
+
+    /* Calendar */
+    .cal-head { display:flex; align-items:center; justify-content: space-between; gap: 10px; }
+    .cal-title { font-size: 14px; color: var(--text); opacity: .9; }
+    .cal-grid {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .dow { font-size: 11px; color: var(--muted); text-align:center; }
+    .day {
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,.03);
+      border-radius: 12px;
+      padding: 8px;
+      min-height: 50px;
+      display:flex;
+      flex-direction: column;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .day.today { border-color: rgba(59,130,246,.55); background: rgba(59,130,246,.12); }
+    .day.selected { outline: 2px solid rgba(255,255,255,.18); }
+    .daynum { font-size: 12px; opacity: .95; }
+    .dotrow { display:flex; justify-content: space-between; align-items:center; }
+    .dot {
+      width: 7px; height: 7px; border-radius: 999px;
+      background: var(--accent);
+      opacity: .9;
+    }
+    .scoremini { font-size: 10px; color: var(--muted); }
+
+    .hr { height: 1px; background: rgba(255,255,255,.08); margin: 10px 0; }
+
+    /* toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(env(safe-area-inset-bottom) + 18px);
+      transform: translateX(-50%);
+      padding: 10px 12px;
+      border: 1px solid rgba(255,255,255,.14);
+      background: rgba(0,0,0,.7);
+      border-radius: 12px;
+      z-index: 9999;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <h1 id="headerTitle">Today</h1>
+      <div class="sub" id="headerSub"></div>
+    </div>
+    <div class="row">
+      <button id="copyBtn">Copy for ChatGPT</button>
+      <button id="themeBtn">Theme</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" data-tab="today">Today</div>
+    <div class="tab" data-tab="calendar">Calendar</div>
+    <div class="tab" data-tab="recurring">Recurring</div>
+    <div class="tab" data-tab="score">Score</div>
+  </div>
+
+  <!-- TODAY -->
+  <section id="tab-today">
+    <div class="card">
+      <div class="addbar">
+        <input id="taskInput" placeholder="Add a task…" autocomplete="off"/>
+        <button class="primary" id="addBtn">Add</button>
+      </div>
+      <div class="meta">
+        <button id="importBtn">Paste plan (Import)</button>
+        <button id="clearDoneBtn">Clear Done</button>
+        <span class="pill" id="datePill"></span>
+      </div>
+    </div>
+
+    <div id="taskListWrap"></div>
+  </section>
+
+  <!-- CALENDAR -->
+  <section id="tab-calendar" style="display:none;">
+    <div class="card">
+      <div class="cal-head">
+        <button id="prevMonth">‹</button>
+        <div class="cal-title" id="calTitle"></div>
+        <button id="nextMonth">›</button>
+      </div>
+      <div class="cal-grid" id="dowRow"></div>
+      <div class="cal-grid" id="calGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div>
+          <div style="font-size:14px; opacity:.9;">Selected date</div>
+          <div class="muted" id="selectedDateText" style="font-size:12px;"></div>
+        </div>
+        <button class="primary" id="addForDateBtn">Add task for date</button>
+      </div>
+      <div class="hr"></div>
+      <div class="muted" id="dateStats" style="font-size:12px;"></div>
+    </div>
+  </section>
+
+  <!-- RECURRING -->
+  <section id="tab-recurring" style="display:none;">
+    <div class="card">
+      <div style="font-size:14px; opacity:.9; margin-bottom:8px;">Recurring templates</div>
+      <div class="muted" style="font-size:12px; margin-bottom:10px;">
+        Daily/weekly items auto-add when the day starts (when you open the app).
+      </div>
+
+      <div class="addbar">
+        <input id="rtTitle" placeholder="e.g., Laundry" autocomplete="off"/>
+        <button class="primary" id="rtAddBtn">Add</button>
+      </div>
+
+      <div class="meta">
+        <select id="rtType">
+          <option value="daily">Daily</option>
+          <option value="weekly">Weekly</option>
+        </select>
+        <select id="rtWeekday">
+          <option value="0">Sunday</option>
+          <option value="1">Monday</option>
+          <option value="2">Tuesday</option>
+          <option value="3">Wednesday</option>
+          <option value="4">Thursday</option>
+          <option value="5">Friday</option>
+          <option value="6">Saturday</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="rtList"></div>
+    </div>
+  </section>
+
+  <!-- SCORE -->
+  <section id="tab-score" style="display:none;">
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="muted" style="font-size:12px;">Total score</div>
+          <div id="totalScore" style="font-size:26px; font-weight:700;">0</div>
+        </div>
+        <div style="text-align:right;">
+          <div class="muted" style="font-size:12px;">Level</div>
+          <div id="levelName" style="font-size:18px; font-weight:700;">Rookie</div>
+        </div>
+      </div>
+      <div class="hr"></div>
+      <div class="muted" id="levelProgress" style="font-size:12px;"></div>
+    </div>
+
+    <div class="card">
+      <div class="muted" style="font-size:12px; margin-bottom:6px;">Levels</div>
+      <div id="levelsList" class="muted" style="font-size:12px; line-height:1.6;"></div>
+    </div>
+  </section>
+
+  <!-- IMPORT MODAL -->
+  <div id="modal" style="display:none;">
+    <div style="position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:9998;"></div>
+    <div style="position:fixed; left:50%; top:50%; transform:translate(-50%,-50%);
+                width: min(520px, calc(100% - 24px));
+                z-index:9999;">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <div style="font-weight:700;">Import tasks (paste from ChatGPT)</div>
+          <button id="closeModal">Close</button>
+        </div>
+        <textarea id="importText" placeholder="- Task 1&#10;- Task 2&#10;1. Task 3"></textarea>
+        <div class="meta">
+          <label class="pill"><input type="checkbox" id="clearFirst" style="margin-right:6px;">Clear today first</label>
+          <button class="primary" id="parseImport">Parse & Add</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ============================
+    // Storage
+    // ============================
+    const KEY = "dt_pwa_v1";
+    const defaultState = {
+      theme: "blue",
+      tasksByDate: {}, // dateKey -> [ {id,title,done,order} ]
+      recurring: [],   // {id,title,type:'daily'|'weekly',weekday:0..6,enabled:true}
+      totalScore: 0,
+      lastOpened: null
+    };
+
+    function loadState(){
+      try {
+        const raw = localStorage.getItem(KEY);
+        if(!raw) return structuredClone(defaultState);
+        const s = JSON.parse(raw);
+        return { ...structuredClone(defaultState), ...s };
+      } catch {
+        return structuredClone(defaultState);
+      }
+    }
+    function saveState(){ localStorage.setItem(KEY, JSON.stringify(state)); }
+
+    let state = loadState();
+
+    // ============================
+    // Theme
+    // ============================
+    const themeMap = {
+      blue: "#3b82f6",
+      purple: "#a855f7",
+      green: "#22c55e",
+      orange: "#f59e0b",
+      red: "#ef4444",
+      pink: "#ec4899"
+    };
+    function applyTheme(){
+      document.documentElement.style.setProperty("--accent", themeMap[state.theme] || themeMap.blue);
+    }
+    applyTheme();
+
+    // ============================
+    // Dates & rollover
+    // ============================
+    function pad2(n){ return String(n).padStart(2,"0"); }
+    function dateKeyFromDate(d){
+      return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`;
+    }
+    function todayKey(){ return dateKeyFromDate(new Date()); }
+    function ensureList(key){
+      if(!state.tasksByDate[key]) state.tasksByDate[key] = [];
+    }
+    function startOfDayRolloverIfNeeded(){
+      const t = todayKey();
+      if(state.lastOpened && state.lastOpened !== t){
+        // Archive score for lastOpened day
+        const prev = state.lastOpened;
+        const list = state.tasksByDate[prev] || [];
+        const done = list.filter(x=>x.done).length;
+        state.totalScore += done * 10;
+      }
+      state.lastOpened = t;
+
+      // Ensure today exists
+      ensureList(t);
+
+      // Generate recurring into today
+      generateRecurringForDate(t);
+
+      // Sink done to bottom
+      autoSink(t);
+
+      saveState();
+    }
+
+    // ============================
+    // Recurring generation
+    // ============================
+    function generateRecurringForDate(key){
+      ensureList(key);
+      const dt = new Date(key + "T12:00:00");
+      const weekday = dt.getDay(); // 0..6
+      const titles = new Set(state.tasksByDate[key].map(t=>t.title.trim().toLowerCase()));
+
+      for(const r of state.recurring){
+        if(!r.enabled) continue;
+        let applies = false;
+        if(r.type === "daily") applies = true;
+        if(r.type === "weekly") applies = (r.weekday === weekday);
+        if(!applies) continue;
+
+        const norm = (r.title||"").trim().toLowerCase();
+        if(!norm) continue;
+        if(titles.has(norm)) continue;
+
+        addTaskToDate(key, r.title, false);
+        titles.add(norm);
+      }
+    }
+
+    // ============================
+    // Tasks
+    // ============================
+    function uid(){
+      return Math.random().toString(36).slice(2) + Date.now().toString(36);
+    }
+
+    function addTaskToDate(key, title, done=false){
+      ensureList(key);
+      const t = title.trim();
+      if(!t) return;
+
+      const list = state.tasksByDate[key];
+      const order = list.length ? Math.max(...list.map(x=>x.order||0)) + 1 : 1;
+      list.push({ id: uid(), title: t, done, order });
+      autoSink(key);
+      saveState();
+    }
+
+    function deleteTask(key, id){
+      ensureList(key);
+      state.tasksByDate[key] = state.tasksByDate[key].filter(t=>t.id !== id);
+      saveState();
+    }
+
+    function toggleDone(key, id){
+      ensureList(key);
+      const list = state.tasksByDate[key];
+      const idx = list.findIndex(t=>t.id===id);
+      if(idx<0) return;
+      list[idx].done = !list[idx].done;
+      autoSink(key);
+      saveState();
+    }
+
+    function autoSink(key){
+      ensureList(key);
+      const list = state.tasksByDate[key];
+      // preserve relative order but move done to bottom
+      const undone = list.filter(t=>!t.done);
+      const done = list.filter(t=>t.done);
+      // reassign order sequentially
+      let o=1;
+      for(const t of undone){ t.order=o++; }
+      for(const t of done){ t.order=o++; }
+      state.tasksByDate[key] = [...undone, ...done];
+    }
+
+    function reorder(key, fromId, toId){
+      ensureList(key);
+      const list = state.tasksByDate[key];
+      const fromIdx = list.findIndex(t=>t.id===fromId);
+      const toIdx = list.findIndex(t=>t.id===toId);
+      if(fromIdx<0 || toIdx<0) return;
+
+      const [item] = list.splice(fromIdx,1);
+      list.splice(toIdx,0,item);
+
+      // keep done at bottom rule: if you drag a done item into undone zone, we allow it,
+      // then autoSink will re-separate; simplest behavior.
+      autoSink(key);
+      saveState();
+    }
+
+    // ============================
+    // Import parsing
+    // ============================
+    function parseImport(text){
+      const lines = text.replace(/\r\n/g,"\n").replace(/\r/g,"\n").split("\n");
+      const out = [];
+      for(let raw of lines){
+        let line = raw.trim();
+        if(!line) continue;
+        if(line.endsWith(":")) continue;
+
+        let done=false;
+        if(line.startsWith("✅")){
+          done=true;
+          line=line.replace("✅","").trim();
+        }
+        if(line.toLowerCase().startsWith("[x]")){
+          done=true;
+          line=line.slice(3).trim();
+        }
+
+        // bullets
+        line = line.replace(/^[-•*]\s*/,"");
+
+        // numbered
+        line = line.replace(/^\d+[\.\)]\s*/,"");
+
+        line=line.trim();
+        if(!line) continue;
+        out.push({title: line, done});
+      }
+      return out;
+    }
+
+    // ============================
+    // Score + Levels
+    // ============================
+    const levels = [
+      {name:"Rookie", threshold:0},
+      {name:"Runner", threshold:200},
+      {name:"Striver", threshold:600},
+      {name:"Knight", threshold:1200},
+      {name:"Legend", threshold:2000},
+    ];
+
+    function currentLevel(total){
+      let cur=levels[0];
+      for(const l of levels){
+        if(total>=l.threshold) cur=l;
+      }
+      return cur;
+    }
+    function nextLevel(total){
+      const cur = currentLevel(total);
+      const idx = levels.findIndex(x=>x.name===cur.name);
+      return levels[idx+1] || null;
+    }
+
+    // ============================
+    // UI wiring
+    // ============================
+    const tabs = document.querySelectorAll(".tab");
+    const sections = {
+      today: document.getElementById("tab-today"),
+      calendar: document.getElementById("tab-calendar"),
+      recurring: document.getElementById("tab-recurring"),
+      score: document.getElementById("tab-score"),
+    };
+
+    let selectedDate = todayKey();
+    let monthCursor = new Date();
+    monthCursor.setDate(1);
+
+    function setTab(name){
+      tabs.forEach(t=>t.classList.toggle("active", t.dataset.tab===name));
+      for(const k in sections){
+        sections[k].style.display = (k===name) ? "" : "none";
+      }
+      renderAll();
+    }
+
+    tabs.forEach(t=>t.addEventListener("click", ()=>setTab(t.dataset.tab)));
+
+    // Header buttons
+    document.getElementById("themeBtn").addEventListener("click", ()=>{
+      const order = ["blue","purple","green","orange","red","pink"];
+      const i = order.indexOf(state.theme);
+      state.theme = order[(i+1+order.length)%order.length];
+      applyTheme();
+      saveState();
+      toast(`Theme: ${state.theme}`);
+      renderAll();
+    });
+
+    document.getElementById("copyBtn").addEventListener("click", ()=>{
+      const key = selectedDate;
+      const list = (state.tasksByDate[key]||[]);
+      const remaining = list.filter(t=>!t.done).map(t=>`- ${t.title}`).join("\n") || "- (none)";
+      const done = list.filter(t=>t.done).map(t=>`- ${t.title}`).join("\n") || "- (none)";
+
+      const text =
+`Daily Tracker (${key})
+
+REMAINING:
+${remaining}
+
+DONE:
+${done}
+
+Instructions:
+1) Reorder remaining into best execution order.
+2) Give smallest next action for top 3.
+3) Rewrite vague tasks into clear actions.`;
+
+      copyText(text);
+      toast("Copied ✅");
+    });
+
+    // Today add
+    document.getElementById("addBtn").addEventListener("click", ()=>{
+      const inp = document.getElementById("taskInput");
+      addTaskToDate(todayKey(), inp.value, false);
+      inp.value="";
+      renderAll();
+    });
+    document.getElementById("taskInput").addEventListener("keydown",(e)=>{
+      if(e.key==="Enter"){ e.preventDefault(); document.getElementById("addBtn").click(); }
+    });
+
+    document.getElementById("clearDoneBtn").addEventListener("click", ()=>{
+      const key = todayKey();
+      ensureList(key);
+      state.tasksByDate[key] = state.tasksByDate[key].filter(t=>!t.done);
+      saveState();
+      toast("Cleared done ✅");
+      renderAll();
+    });
+
+    // Import modal
+    const modal = document.getElementById("modal");
+    document.getElementById("importBtn").addEventListener("click", ()=>{ modal.style.display=""; });
+    document.getElementById("closeModal").addEventListener("click", ()=>{ modal.style.display="none"; });
+    document.getElementById("parseImport").addEventListener("click", ()=>{
+      const clear = document.getElementById("clearFirst").checked;
+      const text = document.getElementById("importText").value;
+      const items = parseImport(text);
+
+      const key = todayKey();
+      if(clear) state.tasksByDate[key]=[];
+      for(const it of items){
+        addTaskToDate(key, it.title, it.done);
+      }
+      document.getElementById("importText").value="";
+      document.getElementById("clearFirst").checked=false;
+      modal.style.display="none";
+      toast(`Imported ${items.length}`);
+      renderAll();
+    });
+
+    // Calendar controls
+    document.getElementById("prevMonth").addEventListener("click", ()=>{
+      monthCursor.setMonth(monthCursor.getMonth()-1);
+      renderCalendar();
+    });
+    document.getElementById("nextMonth").addEventListener("click", ()=>{
+      monthCursor.setMonth(monthCursor.getMonth()+1);
+      renderCalendar();
+    });
+    document.getElementById("addForDateBtn").addEventListener("click", ()=>{
+      const title = prompt(`Add task for ${selectedDate}:`);
+      if(title==null) return;
+      addTaskToDate(selectedDate, title, false);
+      renderAll();
+    });
+
+    // Recurring add
+    document.getElementById("rtAddBtn").addEventListener("click", ()=>{
+      const title = document.getElementById("rtTitle").value.trim();
+      if(!title) return;
+
+      const type = document.getElementById("rtType").value;
+      const weekday = parseInt(document.getElementById("rtWeekday").value,10);
+
+      state.recurring.push({ id: uid(), title, type, weekday, enabled: true });
+      document.getElementById("rtTitle").value="";
+      saveState();
+      toast("Recurring added ✅");
+      // apply to today immediately
+      generateRecurringForDate(todayKey());
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById("rtType").addEventListener("change", ()=>{
+      const isWeekly = document.getElementById("rtType").value==="weekly";
+      document.getElementById("rtWeekday").style.display = isWeekly ? "" : "none";
+    });
+    document.getElementById("rtType").dispatchEvent(new Event("change"));
+
+    // ============================
+    // Render
+    // ============================
+    function renderAll(){
+      renderHeader();
+      renderToday();
+      renderCalendar();
+      renderRecurring();
+      renderScore();
+    }
+
+    function renderHeader(){
+      const tkey = todayKey();
+      document.getElementById("headerSub").textContent = `Today: ${tkey}`;
+      document.getElementById("datePill").textContent = `Selected: ${selectedDate}`;
+    }
+
+    function renderToday(){
+      const key = todayKey();
+      ensureList(key);
+      const list = state.tasksByDate[key];
+
+      // Stats
+      const done = list.filter(x=>x.done).length;
+      const total = list.length;
+      document.getElementById("headerTitle").textContent = "Today";
+      document.getElementById("headerSub").textContent = `${key} • ${done}/${total} done`;
+
+      const wrap = document.getElementById("taskListWrap");
+      wrap.innerHTML = "";
+
+      const ul = document.createElement("ul");
+
+      // Drag & drop
+      let dragId = null;
+
+      for(const t of list){
+        const li = document.createElement("li");
+        li.className = "task" + (t.done ? " done" : "");
+        li.draggable = true;
+        li.dataset.id = t.id;
+
+        li.addEventListener("dragstart",(e)=>{
+          dragId = t.id;
+          e.dataTransfer.effectAllowed="move";
+          e.dataTransfer.setData("text/plain", dragId);
+          li.style.opacity = ".5";
+        });
+        li.addEventListener("dragend",()=>{
+          li.style.opacity = "1";
+          dragId = null;
+        });
+        li.addEventListener("dragover",(e)=>e.preventDefault());
+        li.addEventListener("drop",(e)=>{
+          e.preventDefault();
+          const from = e.dataTransfer.getData("text/plain");
+          const to = li.dataset.id;
+          if(from && to && from!==to){
+            reorder(key, from, to);
+            renderAll();
+          }
+        });
+
+        li.innerHTML = `
+          <div class="drag">☰</div>
+          <input class="chk" type="checkbox" ${t.done?"checked":""}/>
+          <div class="title"></div>
+          <button class="xbtn">✕</button>
+        `;
+
+        li.querySelector(".title").textContent = t.title;
+
+        li.querySelector(".chk").addEventListener("change", ()=>{
+          toggleDone(key, t.id);
+          renderAll();
+        });
+
+        li.querySelector(".xbtn").addEventListener("click", ()=>{
+          deleteTask(key, t.id);
+          renderAll();
+        });
+
+        ul.appendChild(li);
+      }
+
+      wrap.appendChild(ul);
+    }
+
+    function renderCalendar(){
+      document.getElementById("headerTitle").textContent = "Calendar";
+
+      const title = monthCursor.toLocaleString(undefined, { month:"long", year:"numeric" });
+      document.getElementById("calTitle").textContent = title;
+
+      const dow = ["S","M","T","W","T","F","S"];
+      const dowRow = document.getElementById("dowRow");
+      dowRow.innerHTML="";
+      dow.forEach(x=>{
+        const d=document.createElement("div");
+        d.className="dow";
+        d.textContent=x;
+        dowRow.appendChild(d);
+      });
+
+      // Build grid with leading blanks
+      const first = new Date(monthCursor.getFullYear(), monthCursor.getMonth(), 1);
+      const firstDow = first.getDay();
+      const daysInMonth = new Date(monthCursor.getFullYear(), monthCursor.getMonth()+1, 0).getDate();
+
+      const grid = document.getElementById("calGrid");
+      grid.innerHTML="";
+
+      // blanks
+      for(let i=0;i<firstDow;i++){
+        const blank=document.createElement("div");
+        blank.style.minHeight="50px";
+        grid.appendChild(blank);
+      }
+
+      for(let day=1; day<=daysInMonth; day++){
+        const d = new Date(monthCursor.getFullYear(), monthCursor.getMonth(), day);
+        const key = dateKeyFromDate(d);
+
+        ensureList(key);
+        const list = state.tasksByDate[key] || [];
+        const has = list.length>0;
+        const done = list.filter(x=>x.done).length;
+        const score = done*10;
+
+        const cell = document.createElement("div");
+        cell.className = "day";
+        if(key===todayKey()) cell.classList.add("today");
+        if(key===selectedDate) cell.classList.add("selected");
+
+        cell.innerHTML = `
+          <div class="daynum">${day}</div>
+          <div class="dotrow">
+            <div>${has ? '<span class="dot"></span>' : ''}</div>
+            <div class="scoremini">${score?score:""}</div>
+          </div>
+        `;
+        cell.addEventListener("click", ()=>{
+          selectedDate = key;
+          renderAll();
+          renderCalendarStats();
+        });
+
+        grid.appendChild(cell);
+      }
+
+      renderCalendarStats();
+    }
+
+    function renderCalendarStats(){
+      const key = selectedDate;
+      ensureList(key);
+      const list = state.tasksByDate[key] || [];
+      const done = list.filter(x=>x.done).length;
+      const total = list.length;
+      document.getElementById("selectedDateText").textContent = key;
+      document.getElementById("dateStats").textContent =
+        total ? `${done}/${total} done • score ${done*10}` : "No tasks for this day.";
+    }
+
+    function renderRecurring(){
+      document.getElementById("headerTitle").textContent = "Recurring";
+      const box = document.getElementById("rtList");
+      if(!state.recurring.length){
+        box.innerHTML = `<div class="muted">No recurring templates yet.</div>`;
+        return;
+      }
+      box.innerHTML = "";
+
+      const ul = document.createElement("ul");
+      for(const r of state.recurring){
+        const li = document.createElement("li");
+        li.className="task";
+        li.innerHTML = `
+          <div class="title"></div>
+          <span class="pill"></span>
+          <label class="pill"><input type="checkbox" ${r.enabled?"checked":""}/> enabled</label>
+          <button class="xbtn">✕</button>
+        `;
+        li.querySelector(".title").textContent = r.title;
+        li.querySelector(".pill").textContent = r.type==="daily" ? "Daily" : `Weekly (${["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][r.weekday]})`;
+
+        li.querySelector("input").addEventListener("change",(e)=>{
+          r.enabled = e.target.checked;
+          saveState();
+          toast("Saved ✅");
+        });
+
+        li.querySelector(".xbtn").addEventListener("click", ()=>{
+          state.recurring = state.recurring.filter(x=>x.id!==r.id);
+          saveState();
+          renderAll();
+        });
+
+        ul.appendChild(li);
+      }
+      box.appendChild(ul);
+    }
+
+    function renderScore(){
+      document.getElementById("headerTitle").textContent = "Score";
+
+      // today's done -> not added to total until rollover; totalScore tracks completed past days.
+      // show total + also show "today points" as a hint
+      const todayDone = (state.tasksByDate[todayKey()]||[]).filter(x=>x.done).length;
+      const todayPts = todayDone*10;
+      const total = state.totalScore + todayPts;
+
+      document.getElementById("totalScore").textContent = total;
+
+      const cur = currentLevel(total);
+      document.getElementById("levelName").textContent = cur.name;
+
+      const nxt = nextLevel(total);
+      if(nxt){
+        const span = total - cur.threshold;
+        const need = nxt.threshold - cur.threshold;
+        document.getElementById("levelProgress").textContent =
+          `${span}/${need} toward ${nxt.name} (at ${nxt.threshold})`;
+      } else {
+        document.getElementById("levelProgress").textContent = "Max level reached.";
+      }
+
+      const levelsText = levels.map(l=>`${l.name}: ${l.threshold}+`).join("<br/>");
+      document.getElementById("levelsList").innerHTML = levelsText;
+    }
+
+    // ============================
+    // Clipboard + toast
+    // ============================
+    function toast(msg){
+      const t=document.createElement("div");
+      t.className="toast";
+      t.textContent=msg;
+      document.body.appendChild(t);
+      setTimeout(()=>t.remove(), 1200);
+    }
+
+    async function copyText(text){
+      try{
+        await navigator.clipboard.writeText(text);
+      }catch{
+        // fallback
+        prompt("Copy this:", text);
+      }
+    }
+
+    // ============================
+    // Boot
+    // ============================
+    startOfDayRolloverIfNeeded();
+    // selected date defaults to today
+    selectedDate = todayKey();
+    renderAll();
+
+    // default tab today
+    setTab("today");
+  </script>
+</body>
+</html>
